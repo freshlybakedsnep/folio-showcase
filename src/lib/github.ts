@@ -24,6 +24,13 @@ export interface CachedRepo extends Repo {
   demoLink?: string;
 }
 
+export interface GetReposResult {
+  /** The merged and sorted list of repos. Empty when there was an error or none match the topic. */
+  repos: CachedRepo[];
+  /** True when GitHub failed and there is no cached data to fall back to. */
+  error: boolean;
+}
+
 interface GitHubRepo {
   name: string;
   full_name: string;
@@ -117,7 +124,7 @@ export async function getRepos(
   kv?: KVLike,
   ctx?: { waitUntil?: (p: Promise<unknown>) => void },
   opts?: { token?: string; fetchFn?: typeof fetch }
-): Promise<CachedRepo[]> {
+): Promise<GetReposResult> {
   if (kv) {
     const cached = await readCache(kv);
 
@@ -126,7 +133,7 @@ export async function getRepos(
       if (isStale && ctx?.waitUntil) {
         ctx.waitUntil(refreshGitHubCache(kv, opts?.token, opts?.fetchFn));
       }
-      return mergeWithOverrides(cached.data);
+      return { repos: mergeWithOverrides(cached.data), error: false };
     }
   }
 
@@ -135,9 +142,9 @@ export async function getRepos(
     if (kv) {
       await writeCache(kv, { data, fetchedAt: Date.now() });
     }
-    return mergeWithOverrides(data);
+    return { repos: mergeWithOverrides(data), error: false };
   } catch {
-    return [];
+    return { repos: [], error: true };
   }
 }
 

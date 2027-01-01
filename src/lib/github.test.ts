@@ -163,7 +163,8 @@ describe('getRepos', () => {
     const result = await getRepos(kv, ctx, { fetchFn: fetchMock });
 
     // Returns cached (stale) data immediately
-    expect(result[0].name).toBe('stale');
+    expect(result.repos[0].name).toBe('stale');
+    expect(result.error).toBe(false);
     // Kicks off background refresh
     expect(ctx.waits.length).toBe(1);
     await ctx.waits[0];
@@ -187,7 +188,8 @@ describe('getRepos', () => {
 
     const result = await getRepos(kv, ctx, { fetchFn: fetchMock as typeof fetch });
 
-    expect(result[0].name).toBe('fresh');
+    expect(result.repos[0].name).toBe('fresh');
+    expect(result.error).toBe(false);
     expect(ctx.waits.length).toBe(0);
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -206,7 +208,8 @@ describe('getRepos', () => {
 
     const result = await getRepos(kv, ctx, { fetchFn: fetchMock });
 
-    expect(result[0].name).toBe('new');
+    expect(result.repos[0].name).toBe('new');
+    expect(result.error).toBe(false);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const callUrl = String((fetchMock as unknown as { mock: { calls: unknown[][] } }).mock.calls[0][0]);
     expect(decodeURIComponent(callUrl)).toContain('users/testuser/repos');
@@ -245,7 +248,8 @@ describe('getRepos', () => {
     const result = await getRepos(kv, ctx, { fetchFn: fetchMock });
 
     expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(result.map((r) => r.name)).toEqual(['page1-repo', 'page2-repo']);
+    expect(result.repos.map((r) => r.name)).toEqual(['page1-repo', 'page2-repo']);
+    expect(result.error).toBe(false);
   });
 
   it('stops paginating when MAX_PAGES is reached', async () => {
@@ -269,7 +273,8 @@ describe('getRepos', () => {
     const result = await getRepos(kv, ctx, { fetchFn: fetchMock });
 
     expect(fetchMock).toHaveBeenCalledTimes(10); // MAX_PAGES cap
-    expect(result).toHaveLength(10);
+    expect(result.repos).toHaveLength(10);
+    expect(result.error).toBe(false);
   });
 
   it('filters out repos without the portfolio topic', async () => {
@@ -288,8 +293,35 @@ describe('getRepos', () => {
 
     const result = await getRepos(kv, undefined, { fetchFn: fetchMock });
 
-    expect(result).toHaveLength(1);
-    expect(result[0].name).toBe('with-topic');
+    expect(result.repos).toHaveLength(1);
+    expect(result.repos[0].name).toBe('with-topic');
+    expect(result.error).toBe(false);
+  });
+
+  it('returns empty repos without error when GitHub succeeds but no repos match the topic', async () => {
+    const kv = new MapKV();
+    const fetchMock = mockFetch({
+      ok: true,
+      status: 200,
+      statusText: 'OK',
+      json: [
+        makeGitHubRepo({ name: 'other-topic', full_name: 'user/other-topic', topics: ['other'] }),
+        makeGitHubRepo({ name: 'no-topics', full_name: 'user/no-topics', topics: [] }),
+      ],
+    });
+
+    vi.setSystemTime(new Date(baseTime));
+
+    const result = await getRepos(kv, undefined, { fetchFn: fetchMock });
+
+    expect(result.repos).toHaveLength(0);
+    expect(result.error).toBe(false);
+    // Cache was still written with the empty (filtered) result
+    const cached = await kv.get('repos_cache');
+    expect(cached).not.toBeNull();
+    const parsed = JSON.parse(cached!);
+    expect(parsed.data).toHaveLength(0);
+    expect(parsed.fetchedAt).toBe(baseTime);
   });
 
   it('filters out repos where topics is not an array', async () => {
@@ -310,8 +342,9 @@ describe('getRepos', () => {
 
     const result = await getRepos(kv, undefined, { fetchFn: fetchMock });
 
-    expect(result).toHaveLength(1);
-    expect(result[0].name).toBe('valid-topic');
+    expect(result.repos).toHaveLength(1);
+    expect(result.repos[0].name).toBe('valid-topic');
+    expect(result.error).toBe(false);
   });
 
   it('includes User-Agent header required by GitHub API', async () => {
@@ -348,7 +381,8 @@ describe('getRepos', () => {
 
     const result = await getRepos(kv, undefined, { fetchFn: fetchMock as typeof fetch });
 
-    expect(result).toEqual([]);
+    expect(result.repos).toEqual([]);
+    expect(result.error).toBe(true);
   });
 
   it('returns empty array when GitHub returns non-OK response', async () => {
@@ -359,7 +393,8 @@ describe('getRepos', () => {
 
     const result = await getRepos(kv, undefined, { fetchFn: fetchMock });
 
-    expect(result).toEqual([]);
+    expect(result.repos).toEqual([]);
+    expect(result.error).toBe(true);
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
@@ -375,7 +410,8 @@ describe('getRepos', () => {
 
     const result = await getRepos(undefined, undefined, { fetchFn: fetchMock });
 
-    expect(result[0].name).toBe('dev-mode');
+    expect(result.repos[0].name).toBe('dev-mode');
+    expect(result.error).toBe(false);
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });
