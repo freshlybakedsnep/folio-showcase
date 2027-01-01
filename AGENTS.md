@@ -6,7 +6,6 @@
 - MVP (Dev view):
   - Show my projects, with data fetched from GitHub
   - Host and play my web game builds (no itch.io)
-- Planned, do not build yet: Art view at art.[domain], with a hidden toggle between the two views.
 - Out of scope: blog, CMS, accounts, contact form
 
 ## Architecture rules
@@ -40,19 +39,57 @@
 - GH_TOKEN: set as a Worker secret via `cf secrets put GH_TOKEN` (never in config files)
 
 ## Current state
-Scaffold is deployed and verified on workers.dev.
+Phase 2 (Dev layout and theming) deployed and verified on workers.dev.
 - `astro.config.mjs`: output server, sessions disabled, `@astrojs/cloudflare` adapter with `imageService: 'compile'`
 - `cloudflare.config.ts`: Worker name `folio-showcase`, `GITHUB_CACHE` KV binding, observability enabled
-- `src/layouts/DevLayout.astro`: dev-scoped CSS variables, light/dark theme
+- `src/layouts/DevLayout.astro`: dev-scoped CSS variables, light/dark theme, favicon link
+- `src/components/shared/ThemeToggle.astro`: before-first-paint theme application, click cycles light/dark/system, localStorage persistence, system preference listener
+- `src/lib/theme.ts` / `src/lib/theme-toggle.ts`: typed theme logic, 16 vitest tests
 - `src/pages/index.astro`: Projects stub page
 - `docs/decisions.md`: stack, cache, repo selection, domain, deploy tooling decisions
 - `pnpm dev` and `pnpm preview` verified working locally
 
-Before writing any code:
-1. Ask me about any unclear item above.
-2. Confirm the stack, then propose the folder structure and build order.
-3. Wait for my approval.
-4. Scaffold the smallest version that runs, then fill in Commands below.
+## Next planned work (Phase 3 — awaiting approval)
+GitHub data layer: fetch public repos with the "portfolio" topic server-side
+using Stale-While-Revalidate (SWR), cache in KV with a fetchedAt timestamp
+(no expiring TTL, stale survives outage), optional per-repo overrides (order,
+demo link) in config.ts (not cached in KV), no loading state (server-rendered).
+Query uses `GITHUB_USERNAME` from config.ts: `user:${GITHUB_USERNAME}+topic:portfolio+is:public`
+with User-Agent header.
+See Phase 3 plan below.
+
+## Phase 3 plan (detailed)
+**Branch:** `feat/github-data-layer` (from `main`) — not created yet, awaiting approval.
+
+### Flow
+1. Read KV (`repos_cache`).
+2. If cached:
+   - Check if `fetchedAt` is older than threshold (1–6 hours).
+   - If stale, use `ctx.waitUntil(refreshGitHubCache())` to update KV in the background.
+   - Return `mergeWithOverrides(cached.data)`.
+3. If cache is completely empty (first run):
+   - Fetch from GitHub (`user:${GITHUB_USERNAME}+topic:portfolio+is:public`) with User-Agent header (GitHub API rejects requests without one).
+   - If successful: save `{ data, fetchedAt: Date.now() }` to KV, then return `mergeWithOverrides(data)`.
+   - If failed: return `[]` (empty array) so the UI gracefully renders an empty state.
+
+### Files
+| File | Purpose |
+|------|---------|
+| `src/lib/config.ts` | `GITHUB_TOPIC = 'portfolio'`, `GITHUB_USERNAME` (set by you), optional per-repo overrides (order, demo link) — not cached in KV |
+| `src/lib/cache.ts` | KV read/write helpers for `GITHUB_CACHE`; stores `{ data, fetchedAt }` |
+| `src/lib/github.ts` | Server-side `getRepos(ctx)` implementing the SWR flow above |
+| `src/lib/github.test.ts` | Vitest tests: cache hit/stale/empty, GitHub success/failure, fallback, SWR background refresh, override merging |
+| `src/pages/index.astro` | Calls `getRepos()` server-side, renders repo list + empty/error states (no loading state) |
+
+### Verification (before commit)
+`pnpm lint`, `pnpm test`, `pnpm check`, `pnpm build`, `pnpm preview` all pass.
+
+### Notes
+- `GH_TOKEN` is set as a Worker secret via `cf secrets put GH_TOKEN` (never in config files).
+- `GITHUB_CACHE` KV namespace already bound in `cloudflare.config.ts`.
+- `ctx.waitUntil` requires the Cloudflare Workers context from the Astro request.
+- Overrides are merged in memory after reading from KV; they are never written to KV.
+- Set your actual GitHub username in `src/lib/config.ts` (`GITHUB_USERNAME`) before deploying.
 
 ## Commands
 Create these scripts during scaffolding and correct this list if they differ.
@@ -98,6 +135,10 @@ Create these scripts during scaffolding and correct this list if they differ.
 - Don't use `chore:`.
 - Bad messages: "update code", "fix bug", "changes".
 - Don't commit or push unless I ask.
+
+## Planned (not final, do not build yet)
+- "Contributed to" section. Keep caching and fallback reusable for it, 
+- Art view at art.[domain], with a hidden toggle between the two views.
 
 ## Helping me understand
 This is a portfolio project, so I need to be able to explain it.
