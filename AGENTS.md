@@ -36,7 +36,7 @@
 ## Configuration
 - Worker config: `cloudflare.config.ts` (uses `defineConfig` from `cf/config`; replaces `wrangler.toml`)
 - Deploy CLI: `cf` (installed as dev dependency; `wrangler` removed)
-- GH_TOKEN: set as a Worker secret via `pnpm cf workers secrets update GH_TOKEN --type secret_text` (never in config files). For local dev, create `.env` from `.env.example` with `GH_TOKEN`.
+- GH_TOKEN: set as a Worker secret via `pnpm cf workers secrets update GH_TOKEN --type secret_text` (never in config files). Read at runtime via `import { env } from 'cloudflare:workers'` in `src/pages/index.astro` — never inlined from `.env` into build output. For local dev, create `.dev.vars` from `.env.example` with `GH_TOKEN` (read by `cf dev` / `astro dev` at runtime).
 
 ## Current state
 Phase 3 (GitHub data layer) merged into main, verified locally.
@@ -47,8 +47,9 @@ Phase 3 (GitHub data layer) merged into main, verified locally.
 - `src/lib/theme.ts` / `src/lib/theme-toggle.ts`: typed theme logic, 16 vitest tests
 - `src/lib/config.ts`: `GITHUB_TOPIC`, `GITHUB_USERNAME`, `REPO_OVERRIDES` (order, demo link) — overrides not cached in KV
 - `src/lib/cache.ts` — KV read/write helpers for `GITHUB_CACHE`; stores `{ data, fetchedAt }`
-- `src/lib/github.ts` — Server-side `getRepos(kv, ctx, opts)`: Stale-While-Revalidate (SWR) with KV cache, repos list API pagination via `Link` headers, client-side topic filtering with `Array.isArray` guard, `GH_TOKEN` from Worker secret (prod) or `.env` (dev), no expiring TTL (stale survives outage), 16 vitest tests
-- `src/lib/github.test.ts` — 16 tests covering SWR, pagination, topic filtering, malformed topics, auth headers, dev mode fallback
+- `src/lib/github.ts` — Server-side `getRepos(kv, ctx, opts)`: Stale-While-Revalidate (SWR) with KV cache, repos list API pagination via `Link` headers, client-side topic filtering with `Array.isArray` guard, `GH_TOKEN` from Worker secret (prod) or `.dev.vars` (dev), no expiring TTL (stale survives outage), 17 vitest tests
+- `src/lib/github.test.ts` — 17 tests covering SWR, pagination, topic filtering, malformed topics, auth headers, dev mode fallback, error vs empty distinction
+- `src/env.d.ts` — Type declaration for `cloudflare:workers` virtual module (`env.GITHUB_CACHE`, `env.GH_TOKEN`)
 - `src/pages/index.astro` — Server-rendered Projects page: calls `getRepos()` with KV + token, renders repo list or empty state (no loading state)
 - `.env.example` — Local dev template for `GH_TOKEN`
 - `docs/decisions.md`: stack, cache, repo selection, domain, deploy tooling decisions
