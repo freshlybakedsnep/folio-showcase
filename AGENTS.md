@@ -36,60 +36,24 @@
 ## Configuration
 - Worker config: `cloudflare.config.ts` (uses `defineConfig` from `cf/config`; replaces `wrangler.toml`)
 - Deploy CLI: `cf` (installed as dev dependency; `wrangler` removed)
-- GH_TOKEN: set as a Worker secret via `cf secrets put GH_TOKEN` (never in config files)
+- GH_TOKEN: set as a Worker secret via `pnpm cf workers secrets update GH_TOKEN --type secret_text` (never in config files). For local dev, create `.env` from `.env.example` with `GITHUB_TOKEN`.
 
 ## Current state
 Phase 2 (Dev layout and theming) deployed and verified on workers.dev.
+Phase 3 (GitHub data layer) implemented on `feat/github-data-layer` (uncommitted, awaiting review).
 - `astro.config.mjs`: output server, sessions disabled, `@astrojs/cloudflare` adapter with `imageService: 'compile'`
-- `cloudflare.config.ts`: Worker name `folio-showcase`, `GITHUB_CACHE` KV binding, observability enabled
+- `cloudflare.config.ts`: Worker name `folio-showcase`, `GITHUB_CACHE` KV binding, `GH_TOKEN` secret binding, observability enabled
 - `src/layouts/DevLayout.astro`: dev-scoped CSS variables, light/dark theme, favicon link
 - `src/components/shared/ThemeToggle.astro`: before-first-paint theme application, click cycles light/dark/system, localStorage persistence, system preference listener
 - `src/lib/theme.ts` / `src/lib/theme-toggle.ts`: typed theme logic, 16 vitest tests
-- `src/pages/index.astro`: Projects stub page
+- `src/lib/config.ts`: `GITHUB_TOPIC`, `GITHUB_USERNAME`, `REPO_OVERRIDES` (order, demo link) — overrides not cached in KV
+- `src/lib/cache.ts` — KV read/write helpers for `GITHUB_CACHE`; stores `{ data, fetchedAt }`
+- `src/lib/github.ts` — Server-side `getRepos(kv, ctx, opts)`: Stale-While-Revalidate (SWR) with KV cache, repos list API pagination via `Link` headers, client-side topic filtering with `Array.isArray` guard, `GH_TOKEN` from Worker secret (prod) or `.env` (dev), no expiring TTL (stale survives outage), 13 vitest tests
+- `src/lib/github.test.ts` — 16 tests covering SWR, pagination, topic filtering, malformed topics, auth headers, dev mode fallback
+- `src/pages/index.astro` — Server-rendered Projects page: calls `getRepos()` with KV + token, renders repo list or empty state (no loading state)
+- `.env.example` — Local dev template for `GH_TOKEN`
 - `docs/decisions.md`: stack, cache, repo selection, domain, deploy tooling decisions
 - `pnpm dev` and `pnpm preview` verified working locally
-
-## Next planned work (Phase 3 — awaiting approval)
-GitHub data layer: fetch public repos with the "portfolio" topic server-side
-using Stale-While-Revalidate (SWR), cache in KV with a fetchedAt timestamp
-(no expiring TTL, stale survives outage), optional per-repo overrides (order,
-demo link) in config.ts (not cached in KV), no loading state (server-rendered).
-Query uses `GITHUB_USERNAME` from config.ts: `user:${GITHUB_USERNAME}+topic:portfolio+is:public`
-with User-Agent header.
-See Phase 3 plan below.
-
-## Phase 3 plan (detailed)
-**Branch:** `feat/github-data-layer` (from `main`) — not created yet, awaiting approval.
-
-### Flow
-1. Read KV (`repos_cache`).
-2. If cached:
-   - Check if `fetchedAt` is older than threshold (1–6 hours).
-   - If stale, use `ctx.waitUntil(refreshGitHubCache())` to update KV in the background.
-   - Return `mergeWithOverrides(cached.data)`.
-3. If cache is completely empty (first run):
-   - Fetch from GitHub (`user:${GITHUB_USERNAME}+topic:portfolio+is:public`) with User-Agent header (GitHub API rejects requests without one).
-   - If successful: save `{ data, fetchedAt: Date.now() }` to KV, then return `mergeWithOverrides(data)`.
-   - If failed: return `[]` (empty array) so the UI gracefully renders an empty state.
-
-### Files
-| File | Purpose |
-|------|---------|
-| `src/lib/config.ts` | `GITHUB_TOPIC = 'portfolio'`, `GITHUB_USERNAME` (set by you), optional per-repo overrides (order, demo link) — not cached in KV |
-| `src/lib/cache.ts` | KV read/write helpers for `GITHUB_CACHE`; stores `{ data, fetchedAt }` |
-| `src/lib/github.ts` | Server-side `getRepos(ctx)` implementing the SWR flow above |
-| `src/lib/github.test.ts` | Vitest tests: cache hit/stale/empty, GitHub success/failure, fallback, SWR background refresh, override merging |
-| `src/pages/index.astro` | Calls `getRepos()` server-side, renders repo list + empty/error states (no loading state) |
-
-### Verification (before commit)
-`pnpm lint`, `pnpm test`, `pnpm check`, `pnpm build`, `pnpm preview` all pass.
-
-### Notes
-- `GH_TOKEN` is set as a Worker secret via `cf secrets put GH_TOKEN` (never in config files).
-- `GITHUB_CACHE` KV namespace already bound in `cloudflare.config.ts`.
-- `ctx.waitUntil` requires the Cloudflare Workers context from the Astro request.
-- Overrides are merged in memory after reading from KV; they are never written to KV.
-- Set your actual GitHub username in `src/lib/config.ts` (`GITHUB_USERNAME`) before deploying.
 
 ## Commands
 Create these scripts during scaffolding and correct this list if they differ.

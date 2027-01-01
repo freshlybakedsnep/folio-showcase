@@ -1,10 +1,44 @@
 ---
 import DevLayout from '../layouts/DevLayout.astro';
+import { getRepos } from '../lib/github';
+
+// Cloudflare Workers expose KV bindings via Astro.platform.env in production.
+// In local dev (astro dev), Astro.platform may not be available, so we fall
+// back to fetching directly from GitHub without caching.
+const platform = Astro as {
+  platform?: {
+    env?: { GITHUB_CACHE?: unknown; GH_TOKEN?: string };
+    context?: unknown;
+  };
+};
+const kv = platform.platform?.env?.GITHUB_CACHE;
+// In production, GH_TOKEN comes from a Worker secret. In local dev, fall back
+// to a .env variable so astro dev can fetch from GitHub without rate limits.
+const token =
+  platform.platform?.env?.GH_TOKEN ?? import.meta.env.GH_TOKEN ?? undefined;
+
+const repos = await getRepos(kv as any, platform.platform?.context as any, {
+  token: token ?? undefined,
+});
 ---
 
 <DevLayout title="Projects">
   <main>
     <h1>Projects</h1>
-    <p>Loading your GitHub projects…</p>
+    {repos.length === 0 ? (
+      <p>No portfolio projects found. Add the <code>portfolio-project</code> topic to your public GitHub repos.</p>
+    ) : (
+      <ul>
+        {repos.map((repo) => (
+          <li>
+            <a href={repo.html_url}>{repo.name}</a>
+            {repo.description ? <p>{repo.description}</p> : null}
+            {repo.demoLink ? (
+              <a href={repo.demoLink} target="_blank" rel="noopener noreferrer">Play demo</a>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+    )}
   </main>
 </DevLayout>
