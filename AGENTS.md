@@ -24,15 +24,20 @@
 - Apply the saved theme before first paint to avoid a flash.
 - Until Art is built, only create the Dev themes.
 
-## Stack (proposed, confirm before scaffolding)
+## Stack (confirmed)
 - Language: TypeScript
 - Framework: Astro
-- Hosting: Cloudflare Workers
-- Game builds: Cloudflare R2
+- Hosting: Cloudflare Workers (deployed with `cf` CLI, not wrangler)
+- Game builds: Cloudflare R2 (deferred to Phase 5)
 - Database: none for the MVP
 - Testing: Vitest
 - Package manager: pnpm. Use pnpm only; never create `package-lock.json` or `yarn.lock`. Commit `pnpm-lock.yaml`.
 - Node: version in `.nvmrc`
+
+## Configuration
+- Worker config: `cloudflare.config.ts` (uses `defineConfig` from `cf/config`; replaces `wrangler.toml`)
+- Deploy CLI: `cf` (installed as dev dependency; `wrangler` removed)
+- GH_TOKEN: set as a Worker secret via `cf secrets put GH_TOKEN` (never in config files)
 
 ## Current state
 The repo is empty. Before writing any code:
@@ -48,6 +53,7 @@ Create these scripts during scaffolding and correct this list if they differ.
 - Test: `pnpm test`
 - Lint and type check: `pnpm lint` and `pnpm check`
 - Build: `pnpm build`
+- Deploy: `cf deploy` (after `pnpm build`)
 
 ## How to work
 - Plan first for anything touching several files. List the files and the approach.

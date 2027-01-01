@@ -1,0 +1,43 @@
+---
+export interface Props {
+  title?: string;
+}
+
+const { title = 'folio-showcase' } = Astro.props;
+---
+
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+  </head>
+  <body class="dev">
+    <slot />
+  </body>
+</html>
+
+<style is:global>
+  :root {
+    --dev-color-fg: #111;
+    --dev-color-bg: #fff;
+    --dev-color-muted: #666;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --dev-color-fg: #eee;
+      --dev-color-bg: #111;
+      --dev-color-muted: #888;
+    }
+  }
+
+  body.dev {
+    margin: 0;
+    font-family: system-ui, -apple-system, sans-serif;
+    color: var(--dev-color-fg);
+    background: var(--dev-color-bg);
+    line-height: 1.5;
+  }
+</style>

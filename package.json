@@ -1,0 +1,24 @@
+{
+  "name": "folio-showcase",
+  "type": "module",
+  "version": "0.1.0",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "test": "vitest run",
+    "lint": "eslint .",
+    "check": "astro check"
+  },
+  "devDependencies": {
+    "@astrojs/cloudflare": "^15.0.1",
+    "@eslint/js": "^9.0.0",
+    "astro": "^7.5.5",
+    "cf": "^1.4.0",
+    "eslint": "^9.0.0",
+    "eslint-plugin-astro": "^1.0.0",
+    "typescript": "^5.0.0",
+    "typescript-eslint": "^8.0.0",
+    "vitest": "^3.0.0"
+  }
+}
