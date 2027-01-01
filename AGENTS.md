@@ -40,7 +40,15 @@
 - GH_TOKEN: set as a Worker secret via `cf secrets put GH_TOKEN` (never in config files)
 
 ## Current state
-The repo is empty. Before writing any code:
+Scaffold is deployed and verified on workers.dev.
+- `astro.config.mjs`: output server, sessions disabled, `@astrojs/cloudflare` adapter with `imageService: 'compile'`
+- `cloudflare.config.ts`: Worker name `folio-showcase`, `GITHUB_CACHE` KV binding, observability enabled
+- `src/layouts/DevLayout.astro`: dev-scoped CSS variables, light/dark theme
+- `src/pages/index.astro`: Projects stub page
+- `docs/decisions.md`: stack, cache, repo selection, domain, deploy tooling decisions
+- `pnpm dev` and `pnpm preview` verified working locally
+
+Before writing any code:
 1. Ask me about any unclear item above.
 2. Confirm the stack, then propose the folder structure and build order.
 3. Wait for my approval.

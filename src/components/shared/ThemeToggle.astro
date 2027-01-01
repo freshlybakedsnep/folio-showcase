@@ -1,0 +1,50 @@
+---
+// ThemeToggle: applies the user's theme choice (or system default) before
+// first paint to avoid a flash, then remembers it in localStorage.
+// The interactive behavior imports typed logic from ../lib/theme.ts so the
+// tests cover the real behavior.
+export interface Props {
+  label?: string;
+}
+
+const { label = 'Toggle theme' } = Astro.props;
+---
+
+<button
+  class="theme-toggle"
+  id="theme-toggle"
+  type="button"
+  aria-label={label}
+>
+  <span id="theme-toggle-icon" aria-hidden="true"></span>
+  <span class="theme-toggle-label" id="theme-toggle-label">{label}</span>
+</button>
+
+<!-- Before-first-paint: apply saved theme or system preference.
+     Kept minimal and inline (no imports) so it runs synchronously. -->
+<script>
+  (function applySavedTheme() {
+    var body = document.querySelector('body.dev');
+    try {
+      var saved = localStorage.getItem('folio-theme');
+      if (saved === 'light' || saved === 'dark') {
+        if (body) body.setAttribute('data-theme', saved);
+        return;
+      }
+    } catch {}
+    if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
+      if (body) body.setAttribute('data-theme', 'dark');
+    }
+  })();
+</script>
+
+<script type="module">
+  import { setupThemeToggle } from '/src/lib/theme-toggle';
+  setupThemeToggle();
+</script>
+
+<style>
+  .theme-toggle-label {
+    display: none;
+  }
+</style>

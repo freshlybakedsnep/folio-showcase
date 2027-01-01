@@ -1,4 +1,7 @@
 ---
+import ThemeToggle from '../components/shared/ThemeToggle.astro';
+import '../styles/dev.css';
+
 export interface Props {
   title?: string;
 }
@@ -11,33 +14,46 @@ const { title = 'folio-showcase' } = Astro.props;
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>{title}</title>
   </head>
   <body class="dev">
-    <slot />
+    <header class="dev-header">
+      <nav class="dev-nav">
+        <a href="/" class="dev-nav-logo">folio-showcase</a>
+        <ThemeToggle label="Toggle theme" />
+      </nav>
+    </header>
+    <main>
+      <slot />
+    </main>
   </body>
 </html>
 
-<style is:global>
-  :root {
-    --dev-color-fg: #111;
-    --dev-color-bg: #fff;
-    --dev-color-muted: #666;
+<style>
+  .dev-header {
+    padding: var(--dev-space-4);
+    border-bottom: 1px solid var(--dev-color-border);
   }
 
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --dev-color-fg: #eee;
-      --dev-color-bg: #111;
-      --dev-color-muted: #888;
-    }
+  .dev-nav {
+    display: flex;
+    align-items: center;
+    gap: var(--dev-space-4);
+    max-width: var(--dev-space-5);
   }
 
-  body.dev {
-    margin: 0;
-    font-family: system-ui, -apple-system, sans-serif;
-    color: var(--dev-color-fg);
-    background: var(--dev-color-bg);
-    line-height: 1.5;
+  .dev-nav-logo {
+    font-weight: var(--dev-font-weight-semibold);
+    font-size: 1.125rem;
+    color: var(--dev-color-link);
+  }
+
+  .dev-nav-logo:hover {
+    text-decoration: none;
+  }
+
+  main {
+    padding: var(--dev-space-4);
   }
 </style>

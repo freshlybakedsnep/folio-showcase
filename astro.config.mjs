@@ -4,5 +4,5 @@ import cloudflare from '@astrojs/cloudflare';
 export default defineConfig({
   output: 'server',
   session: false,
-  adapter: cloudflare(),
+  adapter: cloudflare({ imageService: 'compile' }),
 });
